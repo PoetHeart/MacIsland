@@ -11,17 +11,42 @@ final class WindowActionManager: ObservableObject {
     @Published private(set) var isWindowDrag = false
     @Published var dragSelection: WindowAction?
     private var dragToken: UUID?
+    private var pendingDragStart: CGPoint?
     private var samplePending = false
     private var lastSample = Date.distantPast
     var isTrackingDrag: Bool { dragToken != nil }
     private let worker = WindowActionWorker()
     private var targetPID: pid_t?
     private let queue = DispatchQueue(label: "com.macisland.window-actions", qos: .userInitiated)
+    private var languageSubscription: AnyCancellable?
+    private var appActivationObserver: NSObjectProtocol?
 
     private let settings: IslandSettings
     init(settings: IslandSettings) {
         self.settings = settings
         targetName = settings.text("先选中要调整的应用窗口")
+        languageSubscription = settings.$language.dropFirst().receive(on: RunLoop.main).sink { [weak self] _ in
+            guard let self else { return }
+            if self.targetPID == nil { self.targetName = self.text("先选中要调整的应用窗口") }
+            self.objectWillChange.send()
+        }
+        appActivationObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refreshTrustIfNeeded() }
+        }
+    }
+
+    deinit {
+        if let appActivationObserver { NSWorkspace.shared.notificationCenter.removeObserver(appActivationObserver) }
+    }
+
+    func refreshTrustIfNeeded() {
+        let trusted = AXIsProcessTrusted()
+        if trusted != isTrusted {
+            isTrusted = trusted
+            if trusted { message = "" }
+        }
     }
     func text(_ source: String) -> String { settings.text(source) }
 
@@ -88,6 +113,12 @@ final class WindowActionManager: ObservableObject {
         CGPoint(x: point.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - point.y)
     }
 
+    func noteMouseDown(at point: CGPoint) {
+        cancelDrag()
+        guard !isBusy else { return }
+        pendingDragStart = point
+    }
+
     func beginDrag(at point: CGPoint) {
         cancelDrag()
         isTrusted = AXIsProcessTrusted()
@@ -105,6 +136,11 @@ final class WindowActionManager: ObservableObject {
     }
 
     func sampleDrag(at point: CGPoint) {
+        if dragToken == nil, let start = pendingDragStart {
+            guard hypot(point.x - start.x, point.y - start.y) >= 4 else { return }
+            pendingDragStart = nil
+            beginDrag(at: start)
+        }
         guard let token = dragToken, !samplePending, Date().timeIntervalSince(lastSample) >= 0.08 else { return }
         samplePending = true
         lastSample = Date()
@@ -135,6 +171,7 @@ final class WindowActionManager: ObservableObject {
     }
 
     func cancelDrag() {
+        pendingDragStart = nil
         dragToken = nil
         samplePending = false
         isWindowDrag = false
@@ -144,6 +181,7 @@ final class WindowActionManager: ObservableObject {
     }
 
     func finishDrag(action: WindowAction?, destination: CGRect) {
+        pendingDragStart = nil
         guard let token = dragToken else { return }
         dragToken = nil
         samplePending = false

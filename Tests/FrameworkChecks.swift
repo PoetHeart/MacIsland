@@ -68,10 +68,34 @@ struct FrameworkChecks {
             precondition(!english.isEmpty && AppText.text(chinese, language: "en") == english)
             precondition(AppText.text(chinese, language: "zh-Hans") == chinese)
         }
+        for (chinese, english) in ConnectivityText.english {
+            precondition(!english.isEmpty && ConnectivityText.text(chinese, language: "en") == english)
+            precondition(ConnectivityText.text(chinese, language: "zh-Hans") == chinese)
+        }
+        for key in [
+            ConnectivityText.Feedback.noWiFiInterface,
+            ConnectivityText.Feedback.wifiPowerFailed,
+            ConnectivityText.Feedback.locationPermissionNeeded,
+            ConnectivityText.Feedback.locationUnavailable,
+            ConnectivityText.Feedback.bluetoothUnavailable,
+            ConnectivityText.Feedback.bluetoothDeviceMissing,
+            ConnectivityText.Feedback.bluetoothManageInSettings,
+            ConnectivityText.Feedback.bluetoothConnected,
+            ConnectivityText.Feedback.bluetoothDisconnected,
+            ConnectivityText.Feedback.bluetoothConnectFailed,
+            ConnectivityText.Feedback.bluetoothDisconnectFailed,
+            ConnectivityText.Feedback.bluetoothUnconfirmed
+        ] {
+            precondition(ConnectivityText.english[key] != nil, "Missing English translation for \(key)")
+        }
         settings.language = "zh-Hans"
         precondition(settings.text("设置…") == "设置…")
         print("PASS: Chinese/English selection, translation catalog and persisted language")
         precondition(settings.centerRatio == 0.6)
+        precondition(!settings.showWiFiName)
+        settings.showWiFiName = true
+        precondition(IslandSettings(defaults: defaults).showWiFiName)
+        settings.showWiFiName = false
         settings.centerRatio = 0.75
         precondition(IslandSettings(defaults: defaults).centerRatio == 0.75)
         settings.displaySelection = "external"
@@ -84,7 +108,7 @@ struct FrameworkChecks {
         settings.displaySelection = "automatic"
         settings.hoverDelay = 0.18
         settings.animationsEnabled = true
-        let controller = IslandWindowController(settings: settings, pointerLocation: { mouse })
+        let controller = IslandWindowController(settings: settings, idlePollInterval: 1.0 / 30.0, pointerLocation: { mouse })
         defer { controller.shutdown() }
         print("PASS: preference persistence and invalid delay clamping")
         let preview = WindowPreviewController()
@@ -174,10 +198,22 @@ struct FrameworkChecks {
         try await Task.sleep(for: .milliseconds(400))
         precondition(controller.model?.state == .idle && controller.panel?.ignoresMouseEvents == true)
         settings.hoverEnabled = true
+        try await Task.sleep(for: .milliseconds(150))
+        let panelBeforeLiveSettings = controller.panel
         settings.animationsEnabled = false
+        settings.centerRatio = 0.7
+        settings.language = "en"
         mouse = CGPoint(x: -10000, y: -10000)
         try await Task.sleep(for: .milliseconds(200))
         precondition(controller.model?.animationsEnabled == false)
+        precondition(controller.panel === panelBeforeLiveSettings, "Non-layout settings must not rebuild the island panel")
+        settings.language = "zh-Hans"
+        settings.centerRatio = 0.6
+        let manager = WindowActionManager(settings: settings)
+        manager.noteMouseDown(at: CGPoint(x: 100, y: 100))
+        manager.sampleDrag(at: CGPoint(x: 101, y: 101))
+        precondition(!manager.isTrackingDrag, "Sub-threshold mouse jitter must not start AX drag tracking")
+        manager.cancelDrag()
         NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.willSleepNotification, object: nil)
         settings.hoverDelay = 0.2
         try await Task.sleep(for: .milliseconds(150))

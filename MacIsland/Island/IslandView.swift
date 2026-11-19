@@ -30,12 +30,12 @@ private struct IslandSurface: AnimatableModifier {
         set { width = newValue.first; height = newValue.second }
     }
     func body(content: Content) -> some View {
-        let size = CGSize(width: width, height: height)
+        let clampedSize = CGSize(width: max(1, width), height: max(1, height))
         content
-            .frame(width: max(1, width), height: max(1, height), alignment: .top)
+            .frame(width: clampedSize.width, height: clampedSize.height, alignment: .top)
             .background(.black, in: IslandOutline())
             .clipShape(IslandOutline())
-            .onChange(of: size, initial: true) { _, value in reportSize(value) }
+            .onChange(of: clampedSize, initial: true) { _, value in reportSize(value) }
     }
 }
 
@@ -66,15 +66,15 @@ struct IslandView: View {
         // Keep controls laid out at their final size. Animate only the surrounding clip,
         // so text and buttons do not reflow or compress on every spring frame.
         return VStack(spacing: 0) {
-            Color.clear.frame(height: model.geometry.hasNotch ? model.geometry.notchSize.height + 14 : 18)
+            Color.clear.frame(height: WindowDragGeometry.toolbarTopPadding(for: model.geometry))
             WindowToolbar(manager: windowActions)
-                .padding(.horizontal, 24)
+                .padding(.horizontal, WindowDragGeometry.horizontalPadding)
                 .opacity(model.state == .expanded ? 1 : 0)
                 .animation(model.animationsEnabled ? .easeOut(duration: 0.14) : nil, value: model.state == .expanded)
             Spacer(minLength: 12)
         }
         .frame(width: expandedSize.width, height: expandedSize.height, alignment: .top)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("MacIsland，\(model.state.rawValue)")
+        .accessibilityLabel("MacIsland · \(windowActions.text(model.state.localizedKey))")
     }
 }

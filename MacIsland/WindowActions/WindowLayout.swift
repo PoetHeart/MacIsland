@@ -151,6 +151,16 @@ extension WindowLayout {
 
 /// Pure geometry used by both drag detection and regression tests. All coordinates here use AX's top-left origin.
 enum WindowDragGeometry {
+    static let horizontalPadding: CGFloat = 24
+    static let buttonSpacing: CGFloat = 8
+    static let buttonHeight: CGFloat = 76
+    static let notchedTopGap: CGFloat = 14
+    static let plainTopGap: CGFloat = 18
+
+    static func toolbarTopPadding(for geometry: ScreenGeometry) -> CGFloat {
+        geometry.hasNotch ? geometry.notchSize.height + notchedTopGap : plainTopGap
+    }
+
     static func isWindowMove(original: CGRect, current: CGRect, start: CGPoint, pointer: CGPoint) -> Bool {
         let dx = current.minX - original.minX, dy = current.minY - original.minY
         let px = pointer.x - start.x, py = pointer.y - start.y
@@ -162,12 +172,13 @@ enum WindowDragGeometry {
     static let actions: [WindowAction] = [.left, .center, .right]
     static func selection(at point: CGPoint, geometry: ScreenGeometry) -> WindowAction? {
         let width = geometry.size(for: .expanded).width
-        let minX = geometry.centerX - width / 2 + 24
-        let buttonWidth = (width - 48 - 16) / 3
-        let bottom = geometry.top - (geometry.hasNotch ? geometry.notchSize.height + 14 : 18) - 76
+        let minX = geometry.centerX - width / 2 + horizontalPadding
+        let totalSpacing = buttonSpacing * CGFloat(actions.count - 1)
+        let buttonWidth = (width - horizontalPadding * 2 - totalSpacing) / CGFloat(actions.count)
+        let bottom = geometry.top - toolbarTopPadding(for: geometry) - buttonHeight
         guard point.y >= bottom, point.y <= geometry.top else { return nil }
         for (index, action) in actions.enumerated() {
-            let x = minX + CGFloat(index) * (buttonWidth + 8)
+            let x = minX + CGFloat(index) * (buttonWidth + buttonSpacing)
             if point.x >= x && point.x <= x + buttonWidth { return action }
         }
         return nil

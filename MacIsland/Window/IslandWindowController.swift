@@ -7,8 +7,11 @@ final class IslandWindowController {
     private(set) var panel: IslandPanel?
     private(set) var model: IslandModel?
     private var pointerTimer: Timer?
+    private var pointerTimerInterval: TimeInterval = 0
     private var localMouseMonitor: Any?
     private var globalMouseMonitor: Any?
+    private var localEscapeMonitor: Any?
+    private var globalEscapeMonitor: Any?
     private var surfacePath = Path()
     private var transition: Task<Void, Never>?
     private(set) var displaySize: CGSize = .zero
@@ -21,17 +24,28 @@ final class IslandWindowController {
     private var generation = UUID()
     private let settings: IslandSettings
     private let windowActions: WindowActionManager
-    private var settingsSubscription: AnyCancellable?
+    private var layoutSettingsSubscription: AnyCancellable?
+    private var animationSettingSubscription: AnyCancellable?
+    private let idlePollInterval: TimeInterval
 
     private let pointerLocation: () -> CGPoint
 
-    init(settings: IslandSettings, pointerLocation: @escaping () -> CGPoint = { NSEvent.mouseLocation }) {
+    init(settings: IslandSettings, idlePollInterval: TimeInterval = 0.25,
+         pointerLocation: @escaping () -> CGPoint = { NSEvent.mouseLocation }) {
         self.settings = settings
         self.windowActions = WindowActionManager(settings: settings)
+        self.idlePollInterval = idlePollInterval
         self.pointerLocation = pointerLocation
-        settingsSubscription = settings.objectWillChange
-            .debounce(for: .milliseconds(80), scheduler: RunLoop.main)
-            .sink { [weak self] in self?.applySettings() }
+        layoutSettingsSubscription = Publishers.CombineLatest3(
+            settings.$isVisible, settings.$displaySelection, settings.$hoverEnabled
+        )
+        .dropFirst()
+        .debounce(for: .milliseconds(80), scheduler: RunLoop.main)
+        .sink { [weak self] _, _, _ in self?.applySettings() }
+        animationSettingSubscription = settings.$animationsEnabled
+            .dropFirst()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] enabled in self?.model?.animationsEnabled = enabled }
         NotificationCenter.default.addObserver(self, selector: #selector(screensChanged), name: NSApplication.didChangeScreenParametersNotification, object: nil)
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(willSleep), name: NSWorkspace.willSleepNotification, object: nil)
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(didWake), name: NSWorkspace.didWakeNotification, object: nil)
@@ -84,40 +98,76 @@ final class IslandWindowController {
     private func startTracking() {
         guard settings.hoverEnabled else { return }
         // React immediately to mouse movement; keep a low-frequency fallback for stationary pointers.
-        let events: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDown, .leftMouseUp, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged, .keyDown]
+        let events: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDown, .leftMouseUp, .leftMouseDragged]
         globalMouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: events) { [weak self] event in
-            MainActor.assumeIsolated { self?.handleMouseEvent(event) }
+            let type = event.type
+            MainActor.assumeIsolated { self?.handleMouseEvent(type: type) }
         }
         localMouseMonitor = NSEvent.addLocalMonitorForEvents(matching: events) { [weak self] event in
-            MainActor.assumeIsolated { self?.handleMouseEvent(event) }
+            let type = event.type
+            MainActor.assumeIsolated { self?.handleMouseEvent(type: type) }
             return event
         }
-        let timer = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.checkPointer() }
-        }
-        timer.tolerance = 0.005
-        RunLoop.main.add(timer, forMode: .common)
-        pointerTimer = timer
+        schedulePointerTimer(interval: idlePollInterval)
         checkPointer()
     }
 
-    private func handleMouseEvent(_ event: NSEvent) {
+    private func schedulePointerTimer(interval: TimeInterval) {
+        let clamped = max(1.0 / 30.0, interval)
+        if pointerTimer != nil, abs(pointerTimerInterval - clamped) < 0.001 { return }
+        pointerTimer?.invalidate()
+        pointerTimerInterval = clamped
+        let timer = Timer(timeInterval: clamped, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.checkPointer() }
+        }
+        timer.tolerance = clamped >= 0.2 ? 0.05 : 0.005
+        RunLoop.main.add(timer, forMode: .common)
+        pointerTimer = timer
+    }
+
+    private func startEscapeMonitor() {
+        guard localEscapeMonitor == nil, globalEscapeMonitor == nil else { return }
+        globalEscapeMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard event.keyCode == 53 else { return }
+            MainActor.assumeIsolated { self?.cancelDragOnEscape() }
+        }
+        localEscapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard event.keyCode == 53 else { return event }
+            MainActor.assumeIsolated { self?.cancelDragOnEscape() }
+            return event
+        }
+    }
+
+    private func stopEscapeMonitor() {
+        if let monitor = globalEscapeMonitor { NSEvent.removeMonitor(monitor) }
+        if let monitor = localEscapeMonitor { NSEvent.removeMonitor(monitor) }
+        globalEscapeMonitor = nil
+        localEscapeMonitor = nil
+    }
+
+    private func cancelDragOnEscape() {
+        guard windowActions.isTrackingDrag else { return }
+        dragPreview.hide()
+        windowActions.cancelDrag()
+        presentingDrag = false
+        stopEscapeMonitor()
+        transition?.cancel()
+        model?.state = .idle
+        updatePointerTimerCadence()
+    }
+
+    private func handleMouseEvent(type: NSEvent.EventType) {
         let mouse = pointerLocation()
-        switch event.type {
-        case .keyDown:
-            guard event.keyCode == 53, windowActions.isTrackingDrag else { return }
-            dragPreview.hide()
-            windowActions.cancelDrag()
-            presentingDrag = false
-            transition?.cancel()
-            model?.state = .idle
-            return
+        switch type {
         case .leftMouseDown:
             mouseReleasedAt = nil
-            windowActions.beginDrag(at: mouse)
-        case .leftMouseDragged: windowActions.sampleDrag(at: mouse)
+            windowActions.noteMouseDown(at: mouse)
+        case .leftMouseDragged:
+            windowActions.sampleDrag(at: mouse)
+            if windowActions.isWindowDrag { startEscapeMonitor() }
         case .leftMouseUp:
             dragPreview.hide()
+            stopEscapeMonitor()
             if let geometry = model?.geometry {
                 let action = presentingDrag && windowActions.isWindowDrag ? WindowDragGeometry.selection(at: mouse, geometry: geometry) : nil
                 windowActions.finishDrag(action: action, destination: geometry.screenFrame)
@@ -134,15 +184,23 @@ final class IslandWindowController {
         windowActions.cancelDrag()
         presentingDrag = false
         mouseReleasedAt = nil
+        stopEscapeMonitor()
         if let monitor = globalMouseMonitor { NSEvent.removeMonitor(monitor) }
         if let monitor = localMouseMonitor { NSEvent.removeMonitor(monitor) }
         globalMouseMonitor = nil
         localMouseMonitor = nil
         pointerTimer?.invalidate()
         pointerTimer = nil
+        pointerTimerInterval = 0
         transition?.cancel()
         transition = nil
         pointerInside = false
+    }
+
+    private func updatePointerTimerCadence() {
+        guard pointerTimer != nil else { return }
+        let needsFastPolling = (model?.state ?? .idle) != .idle || windowActions.isTrackingDrag || pointerInside
+        schedulePointerTimer(interval: needsFastPolling ? (1.0 / 30.0) : idlePollInterval)
     }
 
     @objc private func checkPointer() {
@@ -159,10 +217,12 @@ final class IslandWindowController {
                 if Date().timeIntervalSince(mouseReleasedAt!) < 0.15 { return }
                 windowActions.cancelDrag()
                 dragPreview.hide()
+                stopEscapeMonitor()
                 presentingDrag = false
             } else {
                 mouseReleasedAt = nil
                 windowActions.sampleDrag(at: mouse)
+                if windowActions.isWindowDrag { startEscapeMonitor() }
                 let nearTop = CGRect(x: model.geometry.centerX - model.geometry.size(for: .expanded).width / 2,
                                      y: model.geometry.top - model.geometry.notchSize.height - 64,
                                      width: model.geometry.size(for: .expanded).width, height: model.geometry.notchSize.height + 64)
@@ -175,10 +235,9 @@ final class IslandWindowController {
                     model.state = .expanded
                     let selection = WindowDragGeometry.selection(at: mouse, geometry: model.geometry)
                     if windowActions.dragSelection != selection { windowActions.dragSelection = selection }
-                    if let selection,
-                       let screen = NSScreen.screens.first(where: { $0.frame == model.geometry.screenFrame }) {
+                    if let selection {
                         dragPreview.show(frame: WindowLayout.previewFrame(for: selection,
-                            visibleFrame: screen.visibleFrame,
+                            visibleFrame: model.geometry.visibleFrame,
                             primaryTop: NSScreen.screens.first?.frame.maxY ?? 0,
                             centerRatio: settings.effectiveCenterRatio), animated: settings.animationsEnabled)
                     } else { dragPreview.hide() }
@@ -186,6 +245,7 @@ final class IslandWindowController {
                     dragPreview.hide()
                     windowActions.dragSelection = nil
                 }
+                updatePointerTimerCadence()
                 return
             }
         }
@@ -195,8 +255,12 @@ final class IslandWindowController {
         let inside = model.geometry.containsActivationPoint(mouse) || onSurface
         // The invisible trigger observes the pointer but never blocks clicks underneath.
         panel.ignoresMouseEvents = !onSurface
-        guard inside != pointerInside else { return }
+        guard inside != pointerInside else {
+            updatePointerTimerCadence()
+            return
+        }
         pointerInside = inside
+        updatePointerTimerCadence()
         transition?.cancel()
         transition = Task { [weak self] in
             guard let self, let model = self.model else { return }
@@ -215,6 +279,7 @@ final class IslandWindowController {
                     // Collapse in one continuous motion instead of pausing at Compact.
                     model.state = .idle
                 }
+                self.updatePointerTimerCadence()
             } catch { /* Re-entry, hiding, or display changes cancel the pending transition. */ }
         }
     }
@@ -232,13 +297,16 @@ final class IslandWindowController {
 
     func shutdown() {
         stopTracking()
-        settingsSubscription = nil
+        layoutSettingsSubscription = nil
+        animationSettingSubscription = nil
         panel?.orderOut(nil)
         NotificationCenter.default.removeObserver(self)
         NSWorkspace.shared.notificationCenter.removeObserver(self)
     }
 
     deinit {
+        if let monitor = globalEscapeMonitor { NSEvent.removeMonitor(monitor) }
+        if let monitor = localEscapeMonitor { NSEvent.removeMonitor(monitor) }
         if let monitor = globalMouseMonitor { NSEvent.removeMonitor(monitor) }
         if let monitor = localMouseMonitor { NSEvent.removeMonitor(monitor) }
         pointerTimer?.invalidate()

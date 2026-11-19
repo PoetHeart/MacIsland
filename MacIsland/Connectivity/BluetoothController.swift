@@ -248,11 +248,17 @@ final class BluetoothController: ObservableObject {
     func setConnected(_ connected: Bool, for id: String) {
         guard busyDeviceID == nil, active, !suspended else { return }
         guard radio.authorization == .allowed, radio.isPoweredOn == true else {
-            message = "蓝牙不可用"
+            message = ConnectivityText.Feedback.bluetoothUnavailable
             return
         }
-        guard let row = devices.first(where: { $0.id == id }) else { message = "设备已不在配对列表中"; return }
-        guard row.canControl else { message = "请在系统蓝牙设置中管理此设备"; return }
+        guard let row = devices.first(where: { $0.id == id }) else {
+            message = ConnectivityText.Feedback.bluetoothDeviceMissing
+            return
+        }
+        guard row.canControl else {
+            message = ConnectivityText.Feedback.bluetoothManageInSettings
+            return
+        }
         invalidateReads()
         message = nil
         busyDeviceID = id
@@ -271,7 +277,7 @@ final class BluetoothController: ObservableObject {
                     if self.active && self.radio.isPoweredOn == nil { self.refresh() }
                 } else {
                     self.devices = []
-                    self.message = "蓝牙不可用"
+                    self.message = ConnectivityText.Feedback.bluetoothUnavailable
                 }
             }
         }
@@ -281,9 +287,9 @@ final class BluetoothController: ObservableObject {
                                          delay: TimeInterval) -> BluetoothOperationResult {
         var rows = backend.paired()
         func result(_ text: String) -> BluetoothOperationResult { .init(devices: rows, message: text) }
-        guard let target = rows.first(where: { $0.id == id }) else { return result("设备已不在配对列表中") }
-        guard target.canControl else { return result("请在系统蓝牙设置中管理此设备") }
-        let completed = connected ? "设备已连接" : "设备已断开"
+        guard let target = rows.first(where: { $0.id == id }) else { return result(ConnectivityText.Feedback.bluetoothDeviceMissing) }
+        guard target.canControl else { return result(ConnectivityText.Feedback.bluetoothManageInSettings) }
+        let completed = connected ? ConnectivityText.Feedback.bluetoothConnected : ConnectivityText.Feedback.bluetoothDisconnected
         if target.isConnected == connected { return result(completed) }
         let status = backend.write(connected: connected, id: id)
         rows = backend.paired()
@@ -293,21 +299,21 @@ final class BluetoothController: ObservableObject {
             return result(completed)
         }
         switch status {
-        case .missing: return result("设备已不在配对列表中")
-        case .unsupported: return result("请在系统蓝牙设置中管理此设备")
-        case .failed: return result(connected ? "蓝牙连接失败" : "蓝牙断开失败")
+        case .missing: return result(ConnectivityText.Feedback.bluetoothDeviceMissing)
+        case .unsupported: return result(ConnectivityText.Feedback.bluetoothManageInSettings)
+        case .failed: return result(connected ? ConnectivityText.Feedback.bluetoothConnectFailed : ConnectivityText.Feedback.bluetoothDisconnectFailed)
         case .accepted: break
         }
         // A successful API return is not proof that the device reached the requested state.
         for attempt in 0..<6 {
-            guard let device = rows.first(where: { $0.id == id }) else { return result("设备已不在配对列表中") }
+            guard let device = rows.first(where: { $0.id == id }) else { return result(ConnectivityText.Feedback.bluetoothDeviceMissing) }
             if device.isConnected == connected { return result(completed) }
             if attempt < 5 {
                 if delay > 0 { Thread.sleep(forTimeInterval: delay) }
                 rows = backend.paired()
             }
         }
-        return result("未能确认设备连接状态")
+        return result(ConnectivityText.Feedback.bluetoothUnconfirmed)
     }
 
     private func watchRadio(request: Bool) {

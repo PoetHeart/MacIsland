@@ -102,21 +102,26 @@ final class WiFiController: ObservableObject {
 
     private let operations: WiFiPanelOperating
     private let authorization: WiFiNameAuthorizing
+    private let onShowNetworkNameChange: ((Bool) -> Void)?
     private var showing = false
     private var sleeping = false
-    private var nameEnabled = false
+    private var nameEnabled: Bool
     private var sample: Task<Void, Never>?
     private var polling: Task<Void, Never>?
     private var deferredMessage: String?
     private var observers: [NSObjectProtocol] = []
 
-    convenience init() {
-        self.init(operations: CoreWLANPanelOperations(), authorization: CoreLocationNameAuthorization())
+    convenience init(showNetworkName: Bool = false, onShowNetworkNameChange: ((Bool) -> Void)? = nil) {
+        self.init(operations: CoreWLANPanelOperations(), authorization: CoreLocationNameAuthorization(),
+                  showNetworkName: showNetworkName, onShowNetworkNameChange: onShowNetworkNameChange)
     }
 
-    init(operations: WiFiPanelOperating, authorization: WiFiNameAuthorizing) {
+    init(operations: WiFiPanelOperating, authorization: WiFiNameAuthorizing,
+         showNetworkName: Bool = false, onShowNetworkNameChange: ((Bool) -> Void)? = nil) {
         self.operations = operations
         self.authorization = authorization
+        self.nameEnabled = showNetworkName
+        self.onShowNetworkNameChange = onShowNetworkNameChange
         authorization.onChange = { [weak self] in self?.authorizationChanged() }
         let center = NSWorkspace.shared.notificationCenter
         observers.append(center.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
@@ -158,7 +163,10 @@ final class WiFiController: ObservableObject {
 
     func requestNetworkName() {
         guard showing, !sleeping else { return }
-        nameEnabled = true
+        if !nameEnabled {
+            nameEnabled = true
+            onShowNetworkNameChange?(true)
+        }
         updateAccess()
         switch nameAccess {
         case .notRequested:
@@ -166,14 +174,14 @@ final class WiFiController: ObservableObject {
         case .authorized:
             invalidateSample()
             refresh()
-        case .denied, .restricted: message = "需要定位权限才能显示网络名称"
-        case .unavailable: message = "定位服务不可用"
+        case .denied, .restricted: message = ConnectivityText.Feedback.locationPermissionNeeded
+        case .unavailable: message = ConnectivityText.Feedback.locationUnavailable
         }
     }
 
     func setPower(_ enabled: Bool) {
         guard showing, !sleeping, !isBusy else { return }
-        guard isPowerOn != nil else { message = "未找到 Wi-Fi 接口"; return }
+        guard isPowerOn != nil else { message = ConnectivityText.Feedback.noWiFiInterface; return }
         invalidateSample()
         clearMessage()
         isBusy = true
@@ -181,8 +189,8 @@ final class WiFiController: ObservableObject {
             let result = await operations.setPower(enabled)
             guard let self else { return }
             // Another system client can reach the requested state even if this particular call failed.
-            let failure: String? = result.actual == nil ? "未找到 Wi-Fi 接口" :
-                result.actual == enabled ? nil : "未能更改 Wi-Fi 状态，请打开系统设置"
+            let failure: String? = result.actual == nil ? ConnectivityText.Feedback.noWiFiInterface :
+                result.actual == enabled ? nil : ConnectivityText.Feedback.wifiPowerFailed
             self.isBusy = false
             guard self.showing, !self.sleeping else {
                 self.deferredMessage = failure
@@ -202,7 +210,8 @@ final class WiFiController: ObservableObject {
         let actual = authorization.access
         if actual != nameAccess { nameAccess = actual }
         if actual != .authorized && networkName != nil { networkName = nil }
-        if actual == .authorized && (message == "需要定位权限才能显示网络名称" || message == "定位服务不可用") {
+        if actual == .authorized && (message == ConnectivityText.Feedback.locationPermissionNeeded
+                                     || message == ConnectivityText.Feedback.locationUnavailable) {
             message = nil
         }
     }
@@ -214,8 +223,8 @@ final class WiFiController: ObservableObject {
         guard nameAccess != previous else { return }
         invalidateSample()
         switch nameAccess {
-        case .denied, .restricted: message = "需要定位权限才能显示网络名称"
-        case .unavailable: message = "定位服务不可用"
+        case .denied, .restricted: message = ConnectivityText.Feedback.locationPermissionNeeded
+        case .unavailable: message = ConnectivityText.Feedback.locationUnavailable
         case .authorized, .notRequested: break
         }
         refresh()

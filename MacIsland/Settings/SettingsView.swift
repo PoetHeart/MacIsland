@@ -1,10 +1,14 @@
 import SwiftUI
 import AppKit
 import Combine
+import ServiceManagement
 
 struct SettingsView: View {
     @ObservedObject var settings: IslandSettings
     @ObservedObject var displays: DisplayCatalog
+    @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
+    @State private var launchRequiresApproval = SMAppService.mainApp.status == .requiresApproval
+    @State private var launchError = false
 
     private var unavailableSelection: Bool {
         !["automatic", "primary"].contains(settings.displaySelection)
@@ -61,14 +65,48 @@ struct SettingsView: View {
                 Text(settings.text("同时遵循系统的“减少动态效果”设置。"))
                     .font(.caption).foregroundStyle(.secondary)
             }
+            Section(settings.text("启动")) {
+                Toggle(settings.text("登录时自动启动"), isOn: Binding(
+                    get: { launchAtLogin },
+                    set: { target in setLaunchAtLogin(target) }
+                ))
+                if launchRequiresApproval {
+                    Text(settings.text("需要在系统设置的“登录项”中批准。"))
+                        .font(.caption).foregroundStyle(.secondary)
+                } else if launchError {
+                    Text(settings.text("无法更新登录启动项，请检查系统设置。"))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
             Section {
-                Text("MacIsland · V0.7.0").font(.headline)
+                Text("MacIsland · V\(IslandSettings.appVersion)").font(.headline)
                 Text(settings.text("设置自动保存，下次启动时恢复。"))
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
-        .frame(width: 460, height: 630)
+        .frame(width: 460, height: 670)
+        .onAppear(perform: syncLaunchAtLoginStatus)
+    }
+
+    private func syncLaunchAtLoginStatus() {
+        let status = SMAppService.mainApp.status
+        launchAtLogin = status == .enabled
+        launchRequiresApproval = status == .requiresApproval
+    }
+
+    private func setLaunchAtLogin(_ enabled: Bool) {
+        launchError = false
+        do {
+            if enabled {
+                try SMAppService.mainApp.register()
+            } else {
+                try SMAppService.mainApp.unregister()
+            }
+        } catch {
+            launchError = true
+        }
+        syncLaunchAtLoginStatus()
     }
 }
 
@@ -76,7 +114,7 @@ struct SettingsView: View {
 final class SettingsWindowController: NSWindowController {
     private var languageSubscription: AnyCancellable?
     init(settings: IslandSettings, displays: DisplayCatalog) {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 630),
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 670),
                               styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
         window.title = settings.text("MacIsland 设置")
         window.isReleasedWhenClosed = false
@@ -90,7 +128,7 @@ final class SettingsWindowController: NSWindowController {
     required init?(coder: NSCoder) { nil }
     func present() {
         showWindow(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        NSApp.activate()
         window?.makeKeyAndOrderFront(nil)
     }
 }

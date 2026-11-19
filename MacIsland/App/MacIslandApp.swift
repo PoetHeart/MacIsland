@@ -4,7 +4,7 @@ import SwiftUI
 struct MacIslandApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     var body: some Scene {
-        Settings { SettingsView(settings: delegate.settings, displays: delegate.displays) }
+        Settings { EmptyView() }
             .commands { IslandCommands(settings: delegate.settings, openSettings: delegate.openSettings) }
     }
 }

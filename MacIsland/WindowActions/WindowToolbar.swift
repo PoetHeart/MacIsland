@@ -5,14 +5,14 @@ struct WindowToolbar: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            HStack(spacing: 8) {
+            HStack(spacing: WindowDragGeometry.buttonSpacing) {
                 ForEach(manager.isWindowDrag ? WindowDragGeometry.actions : WindowAction.allCases) { action in
                     Button { manager.perform(action) } label: {
                         VStack(spacing: 12) {
                             WindowActionIcon(action: action).frame(width: 28, height: 19)
                             Text(manager.text(action.title)).font(.system(size: 12, weight: .medium))
                         }
-                        .frame(maxWidth: .infinity).frame(height: 76)
+                        .frame(maxWidth: .infinity).frame(height: WindowDragGeometry.buttonHeight)
                         .contentShape(RoundedRectangle(cornerRadius: 10))
                     }
                     .buttonStyle(WindowTileStyle())

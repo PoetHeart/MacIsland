@@ -40,7 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func rebuildMenu() {
         let menu = NSMenu()
         menu.delegate = self
-        let title = NSMenuItem(title: "MacIsland · V0.7.0", action: nil, keyEquivalent: "")
+        let title = NSMenuItem(title: "MacIsland · V\(IslandSettings.appVersion)", action: nil, keyEquivalent: "")
         title.isEnabled = false
         menu.addItem(title)
         statusRows = (0..<3).map { _ in
@@ -71,13 +71,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func menuWillOpen(_ menu: NSMenu) { systemStatus.refresh() }
+    func menuDidClose(_ menu: NSMenu) {
+        if menu === statusMenu { statusItem.menu = nil }
+    }
 
     @objc private func statusItemClicked(_ sender: NSStatusBarButton) {
         if NSApp.currentEvent?.type == .rightMouseUp || NSApp.currentEvent?.modifierFlags.contains(.control) == true {
             connectivity?.close()
             statusItem.menu = statusMenu
             sender.performClick(nil)
-            statusItem.menu = nil
         } else {
             connectivity?.toggle(relativeTo: sender)
         }

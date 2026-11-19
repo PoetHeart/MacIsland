@@ -13,14 +13,20 @@ final class IslandSettings: ObservableObject {
     @Published var animationsEnabled: Bool { didSet { defaults.set(animationsEnabled, forKey: "animationsEnabled") } }
 
     @Published var centerRatio: Double { didSet { defaults.set(centerRatio, forKey: "centerRatio") } }
+    @Published var showWiFiName: Bool { didSet { defaults.set(showWiFiName, forKey: "showWiFiName") } }
     var effectiveCenterRatio: Double { WindowLayout.normalizedCenterRatio(centerRatio) }
 
     var effectiveHoverDelay: Double { hoverDelay.isFinite ? min(0.8, max(0.1, hoverDelay)) : 0.18 }
 
+    static var appVersion: String {
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.7.0"
+    }
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         defaults.register(defaults: ["displaySelection": "automatic", "islandVisible": true,
-                                     "hoverEnabled": true, "hoverDelay": 0.18, "animationsEnabled": true, "centerRatio": 0.6])
+                                     "hoverEnabled": true, "hoverDelay": 0.18, "animationsEnabled": true,
+                                     "centerRatio": 0.6, "showWiFiName": false])
         let savedLanguage = defaults.string(forKey: "language") ?? AppText.defaultLanguage
         language = ["zh-Hans", "en"].contains(savedLanguage) ? savedLanguage : AppText.defaultLanguage
         displaySelection = defaults.string(forKey: "displaySelection") ?? "automatic"
@@ -30,6 +36,7 @@ final class IslandSettings: ObservableObject {
         hoverDelay = delay.isFinite ? min(0.8, max(0.1, delay)) : 0.18
         animationsEnabled = defaults.bool(forKey: "animationsEnabled")
         centerRatio = WindowLayout.normalizedCenterRatio(defaults.double(forKey: "centerRatio"))
+        showWiFiName = defaults.bool(forKey: "showWiFiName")
     }
 }
 
@@ -101,7 +108,14 @@ enum AppText {
         "开启窗口控制 · 需要辅助功能权限": "Enable window control · Accessibility required",
         "请在系统设置的“辅助功能”中开启 MacIsland": "Enable MacIsland in Accessibility settings",
         "已完成": "Done: ",
-        "调整当前应用窗口：": "Adjust the active window: "
+        "调整当前应用窗口：": "Adjust the active window: ",
+        "启动": "Startup",
+        "登录时自动启动": "Launch at login",
+        "需要在系统设置的“登录项”中批准。": "Approval required in System Settings → Login Items.",
+        "无法更新登录启动项，请检查系统设置。": "Could not update Login Items. Check System Settings.",
+        "空闲": "Idle",
+        "紧凑": "Compact",
+        "展开": "Expanded"
     ]
     static func text(_ source: String, language: String) -> String {
         language == "en" ? english[source] ?? source : source

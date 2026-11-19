@@ -3,6 +3,7 @@ import AppKit
 /// All coordinates come from NSScreen in global desktop points, including negative origins.
 struct ScreenGeometry {
     let screenFrame: CGRect
+    let visibleFrame: CGRect
     let centerX: CGFloat
     let top: CGFloat
     let notchSize: CGSize
@@ -10,11 +11,13 @@ struct ScreenGeometry {
 
     init(screen: NSScreen) {
         self.init(frame: screen.frame, safeHeight: screen.safeAreaInsets.top,
-                  left: screen.auxiliaryTopLeftArea, right: screen.auxiliaryTopRightArea)
+                  left: screen.auxiliaryTopLeftArea, right: screen.auxiliaryTopRightArea,
+                  visibleFrame: screen.visibleFrame)
     }
 
-    init(frame: CGRect, safeHeight: CGFloat, left: CGRect?, right: CGRect?) {
+    init(frame: CGRect, safeHeight: CGFloat, left: CGRect?, right: CGRect?, visibleFrame: CGRect? = nil) {
         screenFrame = frame
+        self.visibleFrame = visibleFrame ?? frame
         top = frame.maxY
         if safeHeight > 0,
            let left,

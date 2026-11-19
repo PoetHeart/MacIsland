@@ -2,6 +2,21 @@ import Foundation
 
 /// Keys are shared with the hardware controllers so feedback follows the selected app language.
 enum ConnectivityText {
+    enum Feedback {
+        static let noWiFiInterface = "未找到 Wi-Fi 接口"
+        static let wifiPowerFailed = "未能更改 Wi-Fi 状态，请打开系统设置"
+        static let locationPermissionNeeded = "需要定位权限才能显示网络名称"
+        static let locationUnavailable = "定位服务不可用"
+        static let bluetoothUnavailable = "蓝牙不可用"
+        static let bluetoothDeviceMissing = "设备已不在配对列表中"
+        static let bluetoothManageInSettings = "请在系统蓝牙设置中管理此设备"
+        static let bluetoothConnected = "设备已连接"
+        static let bluetoothDisconnected = "设备已断开"
+        static let bluetoothConnectFailed = "蓝牙连接失败"
+        static let bluetoothDisconnectFailed = "蓝牙断开失败"
+        static let bluetoothUnconfirmed = "未能确认设备连接状态"
+    }
+
     static func text(_ key: String, language: String) -> String {
         if language == "en", let translation = english[key] { return translation }
         return AppText.text(key, language: language)
@@ -12,7 +27,7 @@ enum ConnectivityText {
         return "\(count) 台设备已连接"
     }
 
-    private static let english: [String: String] = [
+    static let english: [String: String] = [
         "连接与状态": "Connections & status",
         "无线网络": "Wireless network",
         "蓝牙": "Bluetooth",

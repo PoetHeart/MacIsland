@@ -20,7 +20,9 @@ final class StatusPopoverController: NSObject, NSPopoverDelegate {
          openSettings: @escaping () -> Void) {
         self.settings = settings
         self.status = status
-        self.wifi = wifi ?? WiFiController()
+        self.wifi = wifi ?? WiFiController(showNetworkName: settings.showWiFiName) { [weak settings] enabled in
+            settings?.showWiFiName = enabled
+        }
         self.bluetooth = bluetooth ?? BluetoothController()
         self.openSettings = openSettings
         super.init()
@@ -33,14 +35,14 @@ final class StatusPopoverController: NSObject, NSPopoverDelegate {
         })
     }
 
-    func toggle(relativeTo button: NSStatusBarButton) {
+    func toggle(relativeTo anchor: NSView) {
         if popover.isShown { close(); return }
-        show(relativeTo: button)
+        show(relativeTo: anchor)
     }
 
-    func show(relativeTo button: NSStatusBarButton) {
+    func show(relativeTo anchor: NSView) {
         guard !popover.isShown else { return }
-        let height = Self.availableHeight(on: button.window?.screen)
+        let height = Self.availableHeight(on: anchor.window?.screen)
         let content = ConnectivityPanelView(settings: settings, status: status, wifi: wifi, bluetooth: bluetooth,
             openSettings: { [weak self] in self?.close(); self?.openSettings() },
             openSystemSettings: { [weak self] destination in
@@ -54,7 +56,7 @@ final class StatusPopoverController: NSObject, NSPopoverDelegate {
         host.sizingOptions = [.preferredContentSize]
         popover.contentViewController = host
         popover.animates = settings.animationsEnabled && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        popover.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
     }
 
