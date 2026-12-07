@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="306" viewBox="0 0 1100 306" role="img" aria-labelledby="title desc">
+  <title id="title">MacIsland</title>
+  <desc id="desc">An illustration of the island toolbar and a window snapped to the left side of a Mac display.</desc>
+  <defs>
+    <linearGradient id="back" x2="1" y2=".35" gradientUnits="objectBoundingBox">
+      <stop stop-color="#141627"/><stop offset=".57" stop-color="#292a50"/><stop offset="1" stop-color="#514b83"/>
+    </linearGradient>
+    <linearGradient id="sky" x2=".85" y2="1">
+      <stop stop-color="#9999df"/><stop offset=".55" stop-color="#6468b2"/><stop offset="1" stop-color="#383a70"/>
+    </linearGradient>
+    <linearGradient id="ridge" x2=".4" y2="1">
+      <stop stop-color="#c3adf3"/><stop offset="1" stop-color="#585997"/>
+    </linearGradient>
+    <clipPath id="panel"><rect width="1100" height="306" rx="22"/></clipPath>
+    <clipPath id="screen"><rect x="551" y="46" width="507" height="310" rx="16"/></clipPath>
+  </defs>
+  <g clip-path="url(#panel)">
+    <rect width="1100" height="306" fill="url(#back)"/>
+    <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
+      <text x="56" y="91" fill="#c5bafa" font-size="17" font-weight="600" letter-spacing="3">macOS 14+</text>
+      <text x="51" y="179" fill="#faf9ff" font-size="83" font-weight="700" letter-spacing="-4">MacIsland</text>
+      <text x="56" y="223" fill="#cecfe3" font-size="22">Swift  /  SwiftUI  /  AppKit</text>
+    </g>
+    <rect x="540" y="35" width="529" height="332" rx="27" fill="#11121d" stroke="#b3abc8" stroke-width="2"/>
+    <g clip-path="url(#screen)">
+      <rect x="551" y="46" width="507" height="310" fill="url(#sky)"/>
+      <path d="M549 190 Q650 225 766 192 T1060 92 V359 H549Z" fill="#b9b0eb" opacity=".6"/>
+      <path d="M549 273 Q690 158 811 211 T1060 148 V359 H549Z" fill="url(#ridge)"/>
+      <path d="M549 314 Q660 197 802 248 T1060 211 V359 H549Z" fill="#4d528f"/>
+      <path d="M549 333 Q682 246 836 279 T1060 247 V359 H549Z" fill="#383d70"/>
+      <rect x="551" y="46" width="507" height="19" fill="#f5efff" opacity=".36"/>
+      <rect x="560" y="112" width="237" height="186" rx="10" fill="#eff0ff" fill-opacity=".9" stroke="#fff"/>
+      <path d="M561 137H796" stroke="#bbbdd4"/>
+      <g fill="#9497b4"><circle cx="574" cy="125" r="3"/><circle cx="584" cy="125" r="3"/><circle cx="594" cy="125" r="3"/></g>
+      <rect x="572" y="149" width="51" height="137" rx="4" fill="#cbd0e9"/>
+      <g fill="#b9bfdc"><rect x="635" y="152" width="72" height="7" rx="3"/><rect x="635" y="170" width="143" height="4" rx="2"/><rect x="635" y="180" width="112" height="4" rx="2"/></g>
+      <path d="M716 46H892V81Q892 97 876 97H732Q716 97 716 81Z" fill="#14141b"/>
+      <g fill="#34333d"><rect x="726" y="59" width="35" height="28" rx="6" fill="#666089"/><rect x="766" y="59" width="35" height="28" rx="6"/><rect x="806" y="59" width="35" height="28" rx="6"/><rect x="846" y="59" width="35" height="28" rx="6"/></g>
+      <g stroke="#edeaf6" fill="none" stroke-width="1.5"><rect x="735" y="67" width="17" height="12" rx="2"/><rect x="775" y="67" width="17" height="12" rx="2"/><rect x="815" y="67" width="17" height="12" rx="2"/><rect x="855" y="67" width="17" height="12" rx="2"/></g>
+      <path d="M737 69h6v8h-6z M777 69h13v8h-13z M819 70h9v6h-9z M864 69h6v8h-6z" fill="#e9e6f3"/>
+      <path d="m750 80 3 19 4-6 7-2Z" fill="white" stroke="#21212e" stroke-width="1.5" stroke-linejoin="round"/>
+    </g>
+  </g>
+</svg>
