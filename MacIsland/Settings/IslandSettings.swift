@@ -19,7 +19,7 @@ final class IslandSettings: ObservableObject {
     var effectiveHoverDelay: Double { hoverDelay.isFinite ? min(0.8, max(0.1, hoverDelay)) : 0.18 }
 
     static var appVersion: String {
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.7.0"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.7.1"
     }
 
     init(defaults: UserDefaults = .standard) {

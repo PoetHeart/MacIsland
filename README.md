@@ -5,7 +5,7 @@
 <p align="center">把窗口拖到屏幕顶部即可分屏。菜单栏里，一个图标就能查看电量、Wi-Fi 和音量。</p>
 
 <p align="center">
-  <strong><a href="https://github.com/PoetHeart/MacIsland/releases/latest">下载 Mac 版</a></strong>
+  <strong><a href="https://github.com/PoetHeart/MacIsland/releases/latest"><img src="docs/assets/macisland-icon.png" width="32" height="32" align="center" alt=""> 下载 Mac 版</a></strong>
   &nbsp; · &nbsp; <a href="https://github.com/PoetHeart/MacIsland/releases">版本记录</a>
   &nbsp; · &nbsp; <a href="https://github.com/PoetHeart/MacIsland/issues">反馈问题</a>
 </p>
@@ -50,7 +50,7 @@
 
 项目使用 Swift、SwiftUI 和 AppKit 编写，仅调用 Apple 公开 API，无第三方依赖。
 
-用 Xcode 打开 `MacIsland.xcodeproj` 即可直接构建运行，也可以在终端用这两个脚本：
+用支持 Icon Composer 的 Xcode（本次构建使用 27.3）打开 `MacIsland.xcodeproj` 即可直接构建运行，也可以在终端用这两个脚本：
 
 - `./Tests/run-checks.sh`：跑一遍回归检查
 - `./scripts/release-dmg.sh`：构建通用 `.app` 并生成 DMG 和校验文件

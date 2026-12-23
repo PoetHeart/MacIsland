@@ -11,6 +11,11 @@ xcodebuild -project MacIsland.xcodeproj -scheme MacIsland -configuration Release
   -derivedDataPath build-universal ARCHS='arm64 x86_64' ONLY_ACTIVE_ARCH=NO build > work/build-universal.log 2>&1
 APP="$PROJECT_ROOT/build-universal/Build/Products/Release/MacIsland.app"
 codesign --verify --deep --strict "$APP"
+ICON=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIconName' "$APP/Contents/Info.plist")
+[[ "$ICON" == AppIcon && -s "$APP/Contents/Resources/AppIcon.icns" && -s "$APP/Contents/Resources/Assets.car" ]] || {
+  print -u2 "Missing MacIsland app icon in the release bundle"
+  exit 1
+}
 BINARY_ARCHS=$(xcrun lipo -archs "$APP/Contents/MacOS/MacIsland")
 [[ "$BINARY_ARCHS" == *arm64* && "$BINARY_ARCHS" == *x86_64* ]] || { print -u2 "Missing architecture: $BINARY_ARCHS"; exit 1; }
 STAGING=$(mktemp -d "$PROJECT_ROOT/work/dmg-stage.XXXXXX")
@@ -26,7 +31,8 @@ Drag MacIsland.app into Applications, then launch it from Applications.
 
 Settings → Language / 语言: 简体中文 or English.
 The menu-bar icon combines battery (outer arc), Wi-Fi (center), and volume (lower dots).
-菜单栏图标：外圈电量，中间 Wi-Fi，下方圆点音量。点击查看数值和应用菜单。
+Left-click for connection controls. Right-click for settings and the app menu.
+菜单栏图标显示电量、Wi-Fi 和音量。左键打开连接面板，右键打开设置和应用菜单。
 Window control requires Accessibility permission. Hovering and system status do not.
 窗口控制需要辅助功能权限；悬停和系统状态显示无需此权限。
 To upgrade, quit MacIsland first, then replace the app in Applications.

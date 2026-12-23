@@ -5,7 +5,7 @@
 <p align="center">Drag a window to the top of your display to arrange it. Check battery, Wi-Fi, and volume from one menu bar icon.</p>
 
 <p align="center">
-  <strong><a href="https://github.com/PoetHeart/MacIsland/releases/latest">Download for Mac</a></strong>
+  <strong><a href="https://github.com/PoetHeart/MacIsland/releases/latest"><img src="docs/assets/macisland-icon.png" width="32" height="32" align="center" alt=""> Download for Mac</a></strong>
   &nbsp; · &nbsp; <a href="https://github.com/PoetHeart/MacIsland/releases">Release notes</a>
   &nbsp; · &nbsp; <a href="https://github.com/PoetHeart/MacIsland/issues">Report an issue</a>
 </p>
@@ -50,7 +50,7 @@ Requires **macOS 14.0 or later** (Universal binary for Apple Silicon and Intel; 
 
 MacIsland uses Swift, SwiftUI, and AppKit with public Apple APIs and no third-party dependencies.
 
-Open `MacIsland.xcodeproj` in Xcode to build and run, or use the included scripts from the terminal:
+Open `MacIsland.xcodeproj` in a version of Xcode with Icon Composer support (tested with Xcode 27.3) to build and run, or use the included scripts from the terminal:
 
 - `./Tests/run-checks.sh` — run the built-in regression checks
 - `./scripts/release-dmg.sh` — build the universal `.app`, DMG, and SHA-256 checksum
